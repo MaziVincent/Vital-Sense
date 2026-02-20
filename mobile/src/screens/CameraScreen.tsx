@@ -15,6 +15,7 @@ import {
 	View,
 } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as ImagePicker from "expo-image-picker";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/types";
 import {
@@ -53,47 +54,68 @@ export default function CameraScreen({ navigation }: Props) {
 		})();
 	}, []);
 
-	// ── Capture & Analyse ───────────────────────────────────
+	// ── Shared analysis pipeline ────────────────────────────
+	const analyzeImage = useCallback(
+		async (imageUri: string) => {
+			try {
+				setIsLoading(true);
+
+				setLoadingMsg("Analysing lesion…");
+				const probability = await runInference(imageUri);
+
+				setLoadingMsg("Generating clinical reasoning…");
+				const result = await analyzeResult(probability, imageUri);
+
+				navigation.navigate("Result", { result, imageUri });
+			} catch (err: any) {
+				console.error("[CameraScreen]", err);
+				Alert.alert(
+					"Analysis Failed",
+					err.message || "An unexpected error occurred.",
+				);
+			} finally {
+				setIsLoading(false);
+				setLoadingMsg("");
+			}
+		},
+		[navigation],
+	);
+
+	// ── Capture from camera ─────────────────────────────────
 	const handleCapture = useCallback(async () => {
 		if (!cameraRef.current || !modelReady) return;
 
-		try {
-			setIsLoading(true);
+		setIsLoading(true);
+		setLoadingMsg("Capturing image…");
 
-			// 1. Capture photo
-			setLoadingMsg("Capturing image…");
-			const photo = await cameraRef.current.takePictureAsync({
-				quality: 0.9,
-				base64: false,
-			});
+		const photo = await cameraRef.current.takePictureAsync({
+			quality: 0.9,
+			base64: false,
+		});
 
-			if (!photo) {
-				throw new Error("Failed to capture photo");
-			}
-
-			const imageUri = photo.uri;
-
-			// 2. Run ONNX inference
-			setLoadingMsg("Analysing lesion…");
-			const probability = await runInference(imageUri);
-
-			// 3. Get clinical reasoning
-			setLoadingMsg("Generating clinical reasoning…");
-			const result = await analyzeResult(probability, imageUri);
-
-			// 4. Navigate to results
-			navigation.navigate("Result", { result, imageUri });
-		} catch (err: any) {
-			console.error("[CameraScreen]", err);
-			Alert.alert(
-				"Analysis Failed",
-				err.message || "An unexpected error occurred.",
-			);
-		} finally {
+		if (!photo) {
 			setIsLoading(false);
 			setLoadingMsg("");
+			Alert.alert("Error", "Failed to capture photo");
+			return;
 		}
-	}, [modelReady, navigation]);
+
+		await analyzeImage(photo.uri);
+	}, [modelReady, analyzeImage]);
+
+	// ── Pick from gallery ───────────────────────────────────
+	const handlePickImage = useCallback(async () => {
+		if (!modelReady) return;
+
+		const result = await ImagePicker.launchImageLibraryAsync({
+			mediaTypes: ["images"],
+			quality: 0.9,
+		});
+
+		if (result.canceled) return;
+
+		await analyzeImage(result.assets[0].uri);
+	}, [modelReady, analyzeImage]);
 
 	// ── Permission not yet determined ───────────────────────
 	if (!permission) {
@@ -148,20 +170,39 @@ export default function CameraScreen({ navigation }: Props) {
 					</Text>
 				</View>
 
-				{/* Capture button */}
-				<TouchableOpacity
-					style={[
-						styles.captureBtn,
-						(!modelReady || isLoading) && styles.captureBtnDisabled,
-					]}
-					onPress={handleCapture}
-					disabled={!modelReady || isLoading}
-					activeOpacity={0.7}>
-					<View style={styles.captureBtnInner} />
-				</TouchableOpacity>
+				{/* Capture + Gallery buttons */}
+				<View style={styles.controlsRow}>
+					<TouchableOpacity
+						style={[
+							styles.galleryBtn,
+							(!modelReady || isLoading) && styles.captureBtnDisabled,
+						]}
+						onPress={handlePickImage}
+						disabled={!modelReady || isLoading}
+						activeOpacity={0.7}>
+						<View style={styles.galleryIcon}>
+							<View style={styles.galleryMountain} />
+							<View style={styles.gallerySun} />
+						</View>
+					</TouchableOpacity>
+
+					<TouchableOpacity
+						style={[
+							styles.captureBtn,
+							(!modelReady || isLoading) && styles.captureBtnDisabled,
+						]}
+						onPress={handleCapture}
+						disabled={!modelReady || isLoading}
+						activeOpacity={0.7}>
+						<View style={styles.captureBtnInner} />
+					</TouchableOpacity>
+
+					{/* Spacer to keep capture button centered */}
+					<View style={styles.galleryBtn} />
+				</View>
 
 				<Text style={styles.hint}>
-					Attach dermoscopic lens for best results
+					Capture or select from gallery
 				</Text>
 			</View>
 
@@ -262,6 +303,53 @@ const styles = StyleSheet.create({
 		color: "rgba(255,255,255,0.9)",
 		fontSize: FontSize.caption,
 	},
+	controlsRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "center",
+		width: "100%",
+		paddingHorizontal: Spacing.xl,
+		marginBottom: Spacing.sm,
+	},
+	galleryBtn: {
+		width: 48,
+		height: 48,
+		borderRadius: 24,
+		borderWidth: 2,
+		borderColor: "rgba(255,255,255,0.6)",
+		justifyContent: "center",
+		alignItems: "center",
+	},
+	galleryIcon: {
+		width: 24,
+		height: 18,
+		borderWidth: 1.5,
+		borderColor: "#fff",
+		borderRadius: 2,
+		overflow: "hidden",
+		justifyContent: "flex-end",
+		alignItems: "center",
+	},
+	galleryMountain: {
+		width: 0,
+		height: 0,
+		borderLeftWidth: 6,
+		borderRightWidth: 6,
+		borderBottomWidth: 8,
+		borderLeftColor: "transparent",
+		borderRightColor: "transparent",
+		borderBottomColor: "#fff",
+		marginBottom: -1,
+	},
+	gallerySun: {
+		position: "absolute",
+		top: 2,
+		right: 3,
+		width: 5,
+		height: 5,
+		borderRadius: 2.5,
+		backgroundColor: "#fff",
+	},
 	captureBtn: {
 		width: 74,
 		height: 74,
@@ -270,7 +358,7 @@ const styles = StyleSheet.create({
 		borderColor: "#fff",
 		justifyContent: "center",
 		alignItems: "center",
-		marginBottom: Spacing.sm,
+		marginHorizontal: Spacing.xl,
 	},
 	captureBtnInner: {
 		width: 60,
