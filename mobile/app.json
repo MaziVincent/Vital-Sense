@@ -1,44 +1,53 @@
 {
-	"expo": {
-		"name": "VitalSense",
-		"slug": "vitalsense",
-		"version": "1.0.0",
-		"orientation": "portrait",
-		"icon": "./assets/icon.png",
-		"userInterfaceStyle": "light",
-		"newArchEnabled": true,
-		"splash": {
-			"image": "./assets/splash-icon.png",
-			"resizeMode": "contain",
-			"backgroundColor": "#ffffff"
-		},
-		"assetBundlePatterns": ["assets/**", "assets/model/*"],
-		"ios": {
-			"supportsTablet": true,
-			"infoPlist": {
-				"NSCameraUsageDescription": "VitalSense needs camera access to capture dermoscopic images for skin lesion analysis."
-			}
-		},
-		"android": {
-			"adaptiveIcon": {
-				"foregroundImage": "./assets/adaptive-icon.png",
-				"backgroundColor": "#ffffff"
-			},
-			"edgeToEdgeEnabled": true,
-			"permissions": ["android.permission.CAMERA"]
-		},
-		"web": {
-			"favicon": "./assets/favicon.png"
-		},
-		"plugins": [
-			"expo-asset",
-			[
-				"expo-camera",
-				{
-					"cameraPermission": "VitalSense needs camera access to capture dermoscopic images for skin lesion analysis."
-				}
-			],
-			"onnxruntime-react-native"
-		]
-	}
+  "expo": {
+    "name": "VitalSense",
+    "slug": "vitalsense",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "assets/**",
+      "assets/model/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "VitalSense needs camera access to capture dermoscopic images for skin lesion analysis."
+      },
+      "bundleIdentifier": "com.anonymous.vitalsense",
+      "appleTeamId": "5Q9VV7F95M"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.anonymous.vitalsense"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-asset",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "VitalSense needs camera access to capture dermoscopic images for skin lesion analysis."
+        }
+      ],
+      "onnxruntime-react-native"
+    ]
+  }
 }
